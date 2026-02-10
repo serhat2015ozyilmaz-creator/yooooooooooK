@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Köy Oyunu</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        overflow: hidden;
+        font-family: Arial, Helvetica, sans-serif;
+        background: #0b1020;
+      }
+
+      #hud {
+        position: fixed;
+        top: 1rem;
+        left: 1rem;
+        z-index: 10;
+        background: rgba(10, 14, 28, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 0.75rem;
+        padding: 0.85rem 1rem;
+        max-width: 360px;
+      }
+
+      #hud h1 {
+        margin: 0 0 0.4rem;
+        font-size: 1rem;
+      }
+
+      #hud p {
+        margin: 0;
+        font-size: 0.85rem;
+        line-height: 1.35;
+        color: #d2dbff;
+      }
+
+      #fullscreenBtn {
+        margin-top: 0.65rem;
+        padding: 0.45rem 0.65rem;
+        border-radius: 0.55rem;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        background: rgba(141, 199, 255, 0.2);
+        color: #eef5ff;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
+
+      #fullscreenBtn:hover {
+        background: rgba(141, 199, 255, 0.33);
+      }
+
+      #dialog {
+        position: fixed;
+        bottom: 1rem;
+        left: 50%;
+        transform: translateX(-50%);
+        min-width: 280px;
+        max-width: min(90vw, 660px);
+        padding: 0.95rem 1.05rem;
+        background: rgba(4, 8, 20, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 0.75rem;
+        color: #f3f6ff;
+        z-index: 20;
+        display: none;
+      }
+
+      #dialog strong {
+        color: #8dc7ff;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="hud">
+      <h1>🌾 3D Köy</h1>
+      <p>W/A/S/D ile karakterini hareket ettir. Sol tıklama ile köylülerle konuş.</p>
+      <button id="fullscreenBtn" type="button">⛶ Tam Ekran (F)</button>
+    </div>
+    <div id="dialog"></div>
+
+    <script type="module">
+      import * as THREE from "https://unpkg.com/three@0.166.1/build/three.module.js";
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x8ed3ff);
+      scene.fog = new THREE.Fog(0x8ed3ff, 24, 65);
+
+      const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 4.8, 8.5);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x4d8743, 0.95));
+      const sun = new THREE.DirectionalLight(0xfff5cf, 1.25);
+      sun.position.set(10, 18, 7);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      scene.add(sun);
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(120, 120),
+        new THREE.MeshStandardMaterial({ color: 0x7fb16f, roughness: 0.95 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      function addHouse(x, z) {
+        const house = new THREE.Group();
+        const base = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 2, 2.8),
+          new THREE.MeshStandardMaterial({ color: 0xd2b48c, roughness: 0.85 })
+        );
+        base.position.y = 1;
+        base.castShadow = true;
+        base.receiveShadow = true;
+
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(2.3, 1.5, 4),
+          new THREE.MeshStandardMaterial({ color: 0x9d4438, roughness: 0.8 })
+        );
+        roof.position.y = 2.75;
+        roof.rotation.y = Math.PI / 4;
+        roof.castShadow = true;
+
+        house.add(base, roof);
+        house.position.set(x, 0, z);
+        scene.add(house);
+      }
+
+      [[-8, -5], [-3, -8], [4, -7], [10, -4], [-10, 3], [9, 5]].forEach(([x, z]) => addHouse(x, z));
+
+      function addTree(x, z) {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.3, 0.45, 2.1, 8),
+          new THREE.MeshStandardMaterial({ color: 0x6e4c2a })
+        );
+        trunk.position.y = 1.05;
+        trunk.castShadow = true;
+
+        const crown = new THREE.Mesh(
+          new THREE.SphereGeometry(1.2, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0x3f873d })
+        );
+        crown.position.y = 2.65;
+        crown.castShadow = true;
+
+        tree.add(trunk, crown);
+        tree.position.set(x, 0, z);
+        scene.add(tree);
+      }
+
+      for (let i = 0; i < 28; i++) {
+        const x = (Math.random() - 0.5) * 70;
+        const z = (Math.random() - 0.5) * 70;
+        if (Math.abs(x) < 14 && Math.abs(z) < 12) continue;
+        addTree(x, z);
+      }
+
+      const villagers = [];
+      function createVillager(name, dialog, x, z, color) {
+        const villager = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.42, 1.2, 4, 8),
+          new THREE.MeshStandardMaterial({ color, roughness: 0.65 })
+        );
+        body.position.y = 1.2;
+        body.castShadow = true;
+
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0xffd2b6 })
+        );
+        head.position.y = 2.22;
+        head.castShadow = true;
+
+        villager.add(body, head);
+        villager.position.set(x, 0, z);
+        villager.userData = { name, dialog, bobOffset: Math.random() * Math.PI * 2 };
+
+        scene.add(villager);
+        villagers.push(villager);
+      }
+
+      createVillager("Ayşe", "Bugün pazara taze sebze götürüyorum. Gelmek ister misin?", -2, 2, 0x738eff);
+      createVillager("Kemal", "Rüzgar değirmenini tamir ettim. Akşam ekmek hazır olacak.", 3.5, 1.2, 0xff7b8c);
+      createVillager("Elif", "Gece festival var! Meydanda müzik çalacağız.", 0.4, -2.8, 0x6acb8b);
+
+      // Oyuncu karakteri: WASD ile hareket eder.
+      const player = new THREE.Group();
+      const playerBody = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.45, 1.3, 4, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffdd63, roughness: 0.6 })
+      );
+      playerBody.position.y = 1.25;
+      playerBody.castShadow = true;
+
+      const playerHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xffd2b6 })
+      );
+      playerHead.position.y = 2.3;
+      playerHead.castShadow = true;
+      player.add(playerBody, playerHead);
+      scene.add(player);
+
+      const keys = new Set();
+      window.addEventListener("keydown", (event) => keys.add(event.key.toLowerCase()));
+      window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      const dialogElement = document.getElementById("dialog");
+      const fullscreenBtn = document.getElementById("fullscreenBtn");
+
+      async function toggleFullscreen() {
+        try {
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+          } else {
+            await document.exitFullscreen();
+          }
+        } catch (error) {
+          console.error("Tam ekran geçişi başarısız:", error);
+        }
+      }
+
+      function syncFullscreenButtonText() {
+        fullscreenBtn.textContent = document.fullscreenElement ? "🡽 Tam Ekrandan Çık (F)" : "⛶ Tam Ekran (F)";
+      }
+
+      fullscreenBtn.addEventListener("click", toggleFullscreen);
+      document.addEventListener("fullscreenchange", syncFullscreenButtonText);
+
+      window.addEventListener("click", (event) => {
+        pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+        const intersects = raycaster.intersectObjects(villagers, true);
+
+        if (!intersects.length) {
+          dialogElement.style.display = "none";
+          return;
+        }
+
+        const villager = intersects[0].object.parent;
+        dialogElement.innerHTML = `<strong>${villager.userData.name}:</strong> ${villager.userData.dialog}`;
+        dialogElement.style.display = "block";
+      });
+
+      const velocity = new THREE.Vector3();
+      const moveDirection = new THREE.Vector3();
+      const clock = new THREE.Clock();
+
+      window.addEventListener("keydown", (event) => {
+        if (event.key.toLowerCase() === "f") {
+          event.preventDefault();
+          toggleFullscreen();
+        }
+      });
+
+      function updatePlayer(deltaTime) {
+        moveDirection.set(0, 0, 0);
+        if (keys.has("w")) moveDirection.z -= 1;
+        if (keys.has("s")) moveDirection.z += 1;
+        if (keys.has("a")) moveDirection.x -= 1;
+        if (keys.has("d")) moveDirection.x += 1;
+
+        if (moveDirection.lengthSq() > 0) {
+          moveDirection.normalize();
+          const targetSpeed = keys.has("shift") ? 8.5 : 5.8;
+          velocity.x = moveDirection.x * targetSpeed;
+          velocity.z = moveDirection.z * targetSpeed;
+          player.rotation.y = Math.atan2(moveDirection.x, moveDirection.z);
+        } else {
+          velocity.x = 0;
+          velocity.z = 0;
+        }
+
+        player.position.x += velocity.x * deltaTime;
+        player.position.z += velocity.z * deltaTime;
+
+        player.position.x = THREE.MathUtils.clamp(player.position.x, -20, 20);
+        player.position.z = THREE.MathUtils.clamp(player.position.z, -20, 20);
+      }
+
+      function updateCamera() {
+        const cameraOffset = new THREE.Vector3(0, 4.8, 8.5);
+        const targetPosition = player.position.clone().add(cameraOffset);
+        camera.position.lerp(targetPosition, 0.08);
+        camera.lookAt(player.position.x, 1.6, player.position.z - 2.2);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = clock.getDelta();
+        const elapsed = clock.elapsedTime;
+
+        villagers.forEach((villager) => {
+          villager.position.y = Math.sin(elapsed * 2.2 + villager.userData.bobOffset) * 0.07;
+          villager.rotation.y = Math.sin(elapsed * 0.8 + villager.userData.bobOffset) * 0.25;
+        });
+
+        updatePlayer(delta);
+        updateCamera();
+        renderer.render(scene, camera);
+      }
+
+      animate();
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    </script>
+  </body>
+</html>
